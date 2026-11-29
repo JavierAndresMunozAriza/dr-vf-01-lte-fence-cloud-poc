@@ -15,3 +15,6 @@ __pycache__/
 evidence/private/
 *.pem
 *.key
+
+# Local cache of the agent skill registry
+.atl/
