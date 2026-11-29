@@ -1,0 +1,17 @@
+# Zephyr / west build output
+build/
+build_*/
+
+# Host test binaries and objects
+*.o
+*_test
+*_test_san
+*_test_stress
+*_test_sanitize
+*_test_sanitize_stress
+__pycache__/
+
+# Raw field captures with the real location and cloud credentials (never commit)
+evidence/private/
+*.pem
+*.key
