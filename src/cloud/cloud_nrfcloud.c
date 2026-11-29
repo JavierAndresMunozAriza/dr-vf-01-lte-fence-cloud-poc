@@ -46,8 +46,8 @@ LOG_MODULE_REGISTER(cloud, LOG_LEVEL_INF);
 /* Confirmable CoAP messages: the call returns only after the cloud answered */
 #define CONFIRMABLE true
 
-/* Version string reported to the shadow on connect; NULL reports none */
-#define APP_VERSION NULL
+/* Version string reported to the shadow on connect */
+#define APP_VERSION CONFIG_DRVF_APP_VERSION
 
 /* Pause after provisioning before the first connect (library workaround) */
 #define AFTER_PROVISION_DELAY_S 10

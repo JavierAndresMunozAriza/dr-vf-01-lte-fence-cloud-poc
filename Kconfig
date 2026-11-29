@@ -1,5 +1,13 @@
 mainmenu "DR-VF-01 firmware"
 
+config DRVF_APP_VERSION
+	string "Firmware version string"
+	default "0.3.0"
+	help
+	  Printed in the log at boot and, in the cloud build, reported to the
+	  nRF Cloud shadow when the device connects, to know which image is
+	  running on the board.
+
 config DRVF_GEOFENCE_BENCHMARK
 	bool "Run the geofence timing benchmark at boot"
 	help

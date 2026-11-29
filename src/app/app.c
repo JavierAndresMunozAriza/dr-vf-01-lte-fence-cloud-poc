@@ -74,6 +74,8 @@ static int init_modules(void)
 	const fence_store_ops_t *store;
 	int ret;
 
+	LOG_INF("DR-VF-01 firmware %s", CONFIG_DRVF_APP_VERSION);
+
 	ret = rgb_led_init();
 	if (ret < 0) {
 		LOG_ERR("rgb_led_init failed: %d", ret);

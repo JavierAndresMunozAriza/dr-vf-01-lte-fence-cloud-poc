@@ -81,7 +81,7 @@ The application log is on the board's first virtual serial port at 115200 baud.
 - Verify the fix outdoors with the modular firmware.
 - Create the nRF Cloud account, read its real limits, and measure the data and messages one poll costs, to fit the 10 MB of the bundled SIM.
 - First run of the cloud build, with the results recorded in `docs/`.
-- Report the firmware version (`0.3.0-cloud`) to the device shadow on connect.
+- Confirm on the board that the boot log and the nRF Cloud shadow show `0.3.0-cloud` (implemented, compiled, not yet flashed).
 
 ## License
 
