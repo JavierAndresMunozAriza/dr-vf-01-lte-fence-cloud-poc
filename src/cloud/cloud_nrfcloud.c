@@ -55,6 +55,13 @@ LOG_MODULE_REGISTER(cloud, LOG_LEVEL_INF);
 /* Seconds between two log lines while waiting for the network */
 #define NETWORK_LOG_PERIOD_S 30
 
+/* Size of the buffer that holds one AT answer in the network diagnostics */
+#define AT_DIAG_RESP_SIZE 192
+
+/* Size of the buffer that holds the answer of the network scan, and of one log line of it */
+#define AT_SCAN_RESP_SIZE 512
+#define AT_SCAN_LOG_CHUNK 96
+
 /* Poll period while waiting for the date and time */
 #define DATE_TIME_POLL_S 1
 
@@ -87,6 +94,9 @@ static bool connected;
 static K_SEM_DEFINE(provisioning_sem, 0, 1);
 static int provisioning_result;
 static bool gnss_was_active;
+
+/* The modem diagnostics and the network scan run once per boot, as the scan takes minutes. */
+static bool diagnostics_done;
 static bool refused_provision_tried;
 static atomic_t radio_reset_pending;
 
@@ -171,6 +181,55 @@ static int modem_ensure_init(void)
 	return 0;
 }
 
+/* Replace the line breaks of an AT answer with spaces, so that it fits one log line. */
+static void flatten_at_response(char *resp)
+{
+	for (char *c = resp; *c != '\0'; c++) {
+		if (*c == '\r' || *c == '\n')
+			*c = ' ';
+	}
+}
+
+/* AT commands whose answers help to understand a modem that finds no network. */
+static const char *const diag_commands[] = {
+	"AT+CFUN?", "AT%XSYSTEMMODE?", "AT+CPIN?", "AT+CEREG?", "AT%XMONITOR", "AT+CGDCONT?",
+};
+
+static void log_modem_diagnostics(void)
+{
+	char resp[AT_DIAG_RESP_SIZE];
+
+	for (size_t i = 0; i < ARRAY_SIZE(diag_commands); i++) {
+		const int err = nrf_modem_at_cmd(resp, sizeof(resp), "%s", diag_commands[i]);
+
+		if (err != 0) {
+			LOG_INF("%s failed: %d", diag_commands[i], err);
+			continue;
+		}
+
+		flatten_at_response(resp);
+		LOG_INF("%s -> %s", diag_commands[i], resp);
+	}
+}
+
+/* Ask the modem which networks it can see (one entry per operator and access technology). */
+static void log_network_scan(void)
+{
+	static char resp[AT_SCAN_RESP_SIZE];
+	int err;
+
+	LOG_INF("Scanning for networks, this can take a few minutes");
+	err = nrf_modem_at_cmd(resp, sizeof(resp), "AT+COPS=?");
+	if (err != 0) {
+		LOG_INF("Network scan failed: %d", err);
+		return;
+	}
+
+	flatten_at_response(resp);
+	for (size_t pos = 0; pos < strlen(resp); pos += AT_SCAN_LOG_CHUNK)
+		LOG_INF("Scan: %.*s", AT_SCAN_LOG_CHUNK, &resp[pos]);
+}
+
 /* Turn LTE on (GNSS is left as it is) and wait until the network accepts us. */
 static int lte_attach(void)
 {
@@ -202,6 +261,11 @@ static int lte_attach(void)
 			return 0;
 
 		waited_s += step_s;
+		if (waited_s == NETWORK_LOG_PERIOD_S && !diagnostics_done) {
+			diagnostics_done = true;
+			log_modem_diagnostics();
+			log_network_scan();
+		}
 		if (lte_lc_func_mode_get(&mode) != 0)
 			mode = LTE_LC_FUNC_MODE_POWER_OFF;
 		if (lte_lc_nw_reg_status_get(&status) == 0)
