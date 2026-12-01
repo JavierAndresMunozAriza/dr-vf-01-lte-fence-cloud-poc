@@ -175,6 +175,7 @@ static int modem_ensure_init(void)
 static int lte_attach(void)
 {
 	enum lte_lc_nw_reg_status status;
+	enum lte_lc_func_mode mode;
 	int err;
 
 	if (!handlers_registered) {
@@ -201,10 +202,14 @@ static int lte_attach(void)
 			return 0;
 
 		waited_s += step_s;
+		if (lte_lc_func_mode_get(&mode) != 0)
+			mode = LTE_LC_FUNC_MODE_POWER_OFF;
 		if (lte_lc_nw_reg_status_get(&status) == 0)
-			LOG_INF("Network: %s (%d s)", nw_status_name(status), waited_s);
+			LOG_INF("Network: %s, modem mode %d (%d s)", nw_status_name(status),
+				(int)mode, waited_s);
 		else
-			LOG_INF("Network: status not available (%d s)", waited_s);
+			LOG_INF("Network: status not available, modem mode %d (%d s)", (int)mode,
+				waited_s);
 	}
 
 	LOG_ERR("Network registration timed out");
