@@ -52,6 +52,9 @@ LOG_MODULE_REGISTER(cloud, LOG_LEVEL_INF);
 /* Pause after provisioning before the first connect (library workaround) */
 #define AFTER_PROVISION_DELAY_S 10
 
+/* Seconds between two log lines while waiting for the network */
+#define NETWORK_LOG_PERIOD_S 30
+
 /* Poll period while waiting for the date and time */
 #define DATE_TIME_POLL_S 1
 
@@ -115,6 +118,25 @@ static bool is_registered(enum lte_lc_nw_reg_status status)
 	       status == LTE_LC_NW_REG_REGISTERED_ROAMING;
 }
 
+/* Readable name of the registration status, for the log while waiting for the network. */
+static const char *nw_status_name(enum lte_lc_nw_reg_status status)
+{
+	switch (status) {
+	case LTE_LC_NW_REG_NOT_REGISTERED:
+		return "not registered";
+	case LTE_LC_NW_REG_SEARCHING:
+		return "searching";
+	case LTE_LC_NW_REG_REGISTRATION_DENIED:
+		return "registration denied";
+	case LTE_LC_NW_REG_UNKNOWN:
+		return "unknown";
+	case LTE_LC_NW_REG_UICC_FAIL:
+		return "SIM failure";
+	default:
+		return "other";
+	}
+}
+
 static void lte_event_handler(const struct lte_lc_evt *const evt)
 {
 	switch (evt->type) {
@@ -171,12 +193,22 @@ static int lte_attach(void)
 		return 0;
 
 	LOG_INF("Waiting for the network (up to %d s)", CONFIG_DRVF_CLOUD_REGISTER_TIMEOUT_S);
-	if (k_sem_take(&registered_sem, K_SECONDS(CONFIG_DRVF_CLOUD_REGISTER_TIMEOUT_S)) != 0) {
-		LOG_ERR("Network registration timed out");
-		return -ETIMEDOUT;
+	for (int waited_s = 0; waited_s < CONFIG_DRVF_CLOUD_REGISTER_TIMEOUT_S;) {
+		const int step_s = MIN(NETWORK_LOG_PERIOD_S,
+				       CONFIG_DRVF_CLOUD_REGISTER_TIMEOUT_S - waited_s);
+
+		if (k_sem_take(&registered_sem, K_SECONDS(step_s)) == 0)
+			return 0;
+
+		waited_s += step_s;
+		if (lte_lc_nw_reg_status_get(&status) == 0)
+			LOG_INF("Network: %s (%d s)", nw_status_name(status), waited_s);
+		else
+			LOG_INF("Network: status not available (%d s)", waited_s);
 	}
 
-	return 0;
+	LOG_ERR("Network registration timed out");
+	return -ETIMEDOUT;
 }
 
 /* The nRF Cloud JWT is signed with the current time, so it must be valid. */
